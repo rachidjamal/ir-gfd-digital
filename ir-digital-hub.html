@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Islamic Relief · GFD-Digital Hub</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Supabase JS client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #F5F8FD; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 3px; }
+    .fade-in { animation: fadeIn 0.22s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    .progress-bar { transition: width 0.7s cubic-bezier(.4,0,.2,1); }
+    input:focus, select:focus, textarea:focus { outline: none; box-shadow: 0 0 0 3px rgba(7,120,212,0.18); border-color: #0778D4 !important; }
+    .bu-tabs::-webkit-scrollbar { height: 0; }
+    .modal-overlay { position:fixed; inset:0; background:rgba(0,15,40,0.45); z-index:1000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(3px); }
+    .spinner { animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+/* ═══════════════════════════════════════════════════════════
+   ▶  SUPABASE CONFIG — your developer fills these in
+   ═══════════════════════════════════════════════════════════ */
+const SUPABASE_URL = 'https://kwguxvfmtkdpqvblogud.supabase.co';
+const SUPABASE_KEY = 'ceb507c0-68d4-4fcf-a8ba-348de8301e46';
+
+// Auto-detect if Supabase is configured
+const SUPABASE_READY = !SUPABASE_URL.includes('YOUR_PROJECT_ID');
+const db = SUPABASE_READY
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+  : null;
+
+/* ═══════════════════════════════════════════════════════════
+   BRAND
+═══════════════════════════════════════════════════════════ */
+const IR = { blue:'#0778D4', navy:'#002F6C', mid:'#0565B5', light:'#E6F2FB' };
+
+/* ═══════════════════════════════════════════════════════════
+   IR MOSQUE-GLOBE LOGO
+═══════════════════════════════════════════════════════════ */
+function IRLogo({ size=32 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+      <rect x="4" y="9" width="3.5" height="12" rx="1.75" fill="white"/>
+      <polygon points="5.75,6 4,9 7.5,9" fill="white"/>
+      <rect x="5" y="5.5" width="1.5" height="1.5" rx="0.75" fill="white"/>
+      <rect x="24.5" y="9" width="3.5" height="12" rx="1.75" fill="white"/>
+      <polygon points="26.25,6 24.5,9 28,9" fill="white"/>
+      <rect x="25.5" y="5.5" width="1.5" height="1.5" rx="0.75" fill="white"/>
+      <path d="M10 21 Q10 13 16 13 Q22 13 22 21Z" fill="white"/>
+      <path d="M14 21 Q14 18 16 18 Q18 18 18 21Z" fill="#0778D4"/>
+      <rect x="8" y="21" width="16" height="3" rx="0.5" fill="white"/>
+      <ellipse cx="16" cy="27.5" rx="5" ry="2.5" fill="none" stroke="white" strokeWidth="1"/>
+      <line x1="11" y1="27.5" x2="21" y2="27.5" stroke="white" strokeWidth="0.7"/>
+      <path d="M16 25 Q18 27.5 16 30 Q14 27.5 16 25" fill="none" stroke="white" strokeWidth="0.7"/>
+    </svg>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   BUSINESS UNITS
+═══════════════════════════════════════════════════════════ */
+const BUS = [
+  { id:'irw', label:'IRW',       full:'Islamic Relief Worldwide', flag:'🌍', currency:'£'   },
+  { id:'sg',  label:'Singapore', full:'IR Singapore',             flag:'🇸🇬', currency:'S$'  },
+  { id:'fr',  label:'France',    full:'IR France',                flag:'🇫🇷', currency:'€'   },
+  { id:'id',  label:'Indonesia', full:'IR Indonesia',             flag:'🇮🇩', currency:'Rp'  },
+  { id:'my',  label:'Malaysia',  full:'IR Malaysia',              flag:'🇲🇾', currency:'RM'  },
+  { id:'jp',  label:'Japan',     full:'IR Japan',                 flag:'🇯🇵', currency:'¥'   },
+  { id:'mu',  label:'Mauritius', full:'IR Mauritius',             flag:'🇲🇺', currency:'Rs'  },
+  { id:'pk',  label:'Pakistan',  full:'IR Pakistan',              flag:'🇵🇰', currency:'PKR' },
+  { id:'no',  label:'Norway',    full:'IR Norway',                flag:'🇳🇴', currency:'NOK' },
+  { id:'es',  label:'Spain',     full:'IR Spain',                 flag:'🇪🇸', currency:'€'   },
+  { id:'it',  label:'Italy',     full:'IR Italy',                 flag:'🇮🇹', currency:'€'   },
+  { id:'ie',  label:'Ireland',   full:'IR Ireland',               flag:'🇮🇪', currency:'€'   },
+];
+
+/* ═══════════════════════════════════════════════════════════
+   MOCK / FALLBACK DATA
+═══════════════════════════════════════════════════════════ */
+const BU_MOCK = {
+  irw: { traffic:45231,conv:1847,revenue:'£234.5k',emailOR:28.4,roas:4.2,seo:18900,ch:[12.4,8.2,22.1,3.2,0.4,15.3],pillars:[62,45,58,35],alerts:[{type:'warning',tag:'Strategy',text:'Donor loyalty programme delayed — Q3 at risk'},{type:'info',tag:'Campaigns',text:'Ramadan campaign review due this week'},{type:'success',tag:'SEO',text:'Organic traffic +15.3% — on target'},{type:'warning',tag:'Email',text:'Retention 52% vs 75% goal'},{type:'info',tag:'Planning',text:'Q2 strategy review needs scheduling'}]},
+  sg:  { traffic:8420,conv:312,revenue:'S$45.2k',emailOR:31.2,roas:3.8,seo:3200,ch:[8.1,11.4,15.2,1.8,0.2,9.4],pillars:[71,65,78,52],alerts:[{type:'success',tag:'Email',text:'Open rate 31.2% — best BU this month'},{type:'info',tag:'SEO',text:'New keyword cluster opportunity'},{type:'warning',tag:'Ads',text:'Paid ads budget 87% spent — review pacing'}]},
+  fr:  { traffic:12800,conv:489,revenue:'€67.3k',emailOR:24.1,roas:3.5,seo:5400,ch:[6.3,7.8,12.4,2.1,0.1,7.2],pillars:[58,48,62,40],alerts:[{type:'warning',tag:'Retention',text:'Lapsed donor re-engagement below target'},{type:'info',tag:'Content',text:'Ramadan content needs sign-off'},{type:'success',tag:'Traffic',text:'Blog traffic +18% after content refresh'}]},
+  id:  { traffic:22400,conv:820,revenue:'Rp182M',emailOR:22.8,roas:2.9,seo:9100,ch:[14.2,9.6,18.7,1.4,-0.3,12.8],pillars:[65,55,70,38],alerts:[{type:'success',tag:'Traffic',text:'Record traffic — 22,400 sessions'},{type:'warning',tag:'ROAS',text:'ROAS below 3.0x — optimise targeting'},{type:'info',tag:'Social',text:'Reels driving strong organic reach'}]},
+  my:  { traffic:15600,conv:654,revenue:'RM88k',emailOR:26.5,roas:3.3,seo:6800,ch:[10.4,9.1,16.5,2.8,0.3,11.2],pillars:[68,52,65,44],alerts:[{type:'success',tag:'Conv',text:'Conversion rate improved after checkout fix'},{type:'info',tag:'Email',text:'Eid campaign sequence ready'},{type:'warning',tag:'SEO',text:'3 key pages dropped in rankings'}]},
+  jp:  { traffic:6100,conv:198,revenue:'¥12.4M',emailOR:33.5,roas:4.6,seo:2400,ch:[5.2,14.8,9.3,4.1,0.8,6.7],pillars:[75,70,80,60],alerts:[{type:'success',tag:'ROAS',text:'ROAS 4.6x — highest in APAC'},{type:'success',tag:'Email',text:'Open rate 33.5% — strong engagement'},{type:'info',tag:'Strategy',text:'Q2 review scheduled for next week'}]},
+  mu:  { traffic:4200,conv:145,revenue:'Rs980k',emailOR:27.3,roas:3.1,seo:1800,ch:[3.1,-2.4,8.8,1.2,-0.2,4.6],pillars:[45,40,55,30],alerts:[{type:'warning',tag:'Traffic',text:'Traffic stagnant — SEO strategy needed'},{type:'warning',tag:'Strategy',text:'Innovation pillar at 30% — action needed'},{type:'info',tag:'Ads',text:'Zakat campaign planning should start'}]},
+  pk:  { traffic:31500,conv:1240,revenue:'PKR12.8M',emailOR:19.4,roas:2.4,seo:13200,ch:[18.3,12.1,24.6,-0.8,-0.6,19.1],pillars:[55,38,48,25],alerts:[{type:'success',tag:'Traffic',text:'Highest traffic outside HQ'},{type:'warning',tag:'Email',text:'Open rate 19.4% — list hygiene needed'},{type:'warning',tag:'ROAS',text:'ROAS 2.4x — below 3.0x target'},{type:'info',tag:'Content',text:'Flood appeal content in production'}]},
+  no:  { traffic:9800,conv:380,revenue:'NOK1.8M',emailOR:35.2,roas:5.1,seo:4100,ch:[9.8,13.2,17.4,4.8,1.1,10.6],pillars:[80,72,75,65],alerts:[{type:'success',tag:'ROAS',text:'ROAS 5.1x — top performing BU globally'},{type:'success',tag:'Retention',text:'Email retention 72% — near 75% target'},{type:'info',tag:'Strategy',text:'Innovation pillar ahead of schedule'}]},
+  es:  { traffic:11200,conv:421,revenue:'€52.1k',emailOR:23.8,roas:3.4,seo:4600,ch:[7.4,8.9,13.2,1.6,0.2,8.8],pillars:[60,50,67,42],alerts:[{type:'info',tag:'Campaigns',text:'Ramadan campaign on target'},{type:'warning',tag:'Retention',text:'Email list growth slower than projected'},{type:'success',tag:'SEO',text:'Featured snippet earned'}]},
+  it:  { traffic:10400,conv:387,revenue:'€49.8k',emailOR:22.5,roas:3.2,seo:4300,ch:[6.8,7.2,11.8,1.3,0.1,7.9],pillars:[58,47,64,38],alerts:[{type:'warning',tag:'Email',text:'Unsubscribe rate 0.8% — above 0.5% threshold'},{type:'info',tag:'Content',text:'Video series showing strong engagement'},{type:'success',tag:'Traffic',text:'Organic up 7.9% after technical SEO'}]},
+  ie:  { traffic:7600,conv:298,revenue:'€38.4k',emailOR:29.8,roas:3.9,seo:3100,ch:[11.2,10.4,14.8,2.4,0.5,9.8],pillars:[72,62,70,55],alerts:[{type:'success',tag:'Conv',text:'Conversion rate 3.9% — above EU average'},{type:'success',tag:'Email',text:'Open rate 29.8% — strong engagement'},{type:'info',tag:'Strategy',text:'All Q1 milestones completed on time'}]},
+};
+
+/* ═══════════════════════════════════════════════════════════
+   SUPABASE DATA LAYER
+═══════════════════════════════════════════════════════════ */
+async function fetchKPIFromDB(buId, year, month) {
+  if (!db) return null;
+  try {
+    const { data, error } = await db
+      .from('kpi_monthly')
+      .select('*')
+      .eq('bu_id', buId)
+      .eq('period_year', year)
+      .eq('period_month', month)
+      .maybeSingle();
+    if (error) { console.error('Supabase error:', error); return null; }
+    return data;
+  } catch(e) { console.error('DB fetch failed:', e); return null; }
+}
+
+async function upsertKPI(payload) {
+  if (!db) throw new Error('Supabase not configured');
+  const { data, error } = await db
+    .from('kpi_monthly')
+    .upsert(payload, { onConflict: 'bu_id,period_year,period_month' })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+/* Maps a DB row → the same shape as BU_MOCK */
+function dbRowToKPI(row) {
+  return {
+    traffic:     row.traffic     || 0,
+    conv:        row.conversions || 0,
+    revenue:     row.revenue     || '—',
+    emailOR:     row.email_open_rate || 0,
+    roas:        row.roas        || 0,
+    seo:         row.organic_traffic || 0,
+    ch: [
+      row.ch_traffic || 0, row.ch_conversions || 0, row.ch_revenue || 0,
+      row.ch_email   || 0, row.ch_roas        || 0, row.ch_seo     || 0,
+    ],
+    alerts: Array.isArray(row.alerts) ? row.alerts : [],
+    pillars: BU_MOCK[row.bu_id]?.pillars || [50,50,50,50],
+  };
+}
+
+/* ═══════════════════════════════════════════════════════════
+   KPI → UI card data helper
+═══════════════════════════════════════════════════════════ */
+function toKPICards(d) {
+  return [
+    { id:'traffic',     title:'Website Traffic',  value:Number(d.traffic).toLocaleString(), change:d.ch[0], icon:'📊', color:'#0778D4', bg:'#E6F2FB', period:'vs last month' },
+    { id:'conversions', title:'Conversions',       value:Number(d.conv).toLocaleString(),   change:d.ch[1], icon:'🎯', color:'#22C55E', bg:'#F0FDF4', period:'vs last month' },
+    { id:'revenue',     title:'Digital Revenue',   value:String(d.revenue),                  change:d.ch[2], icon:'💰', color:'#10B981', bg:'#ECFDF5', period:'vs last month' },
+    { id:'email',       title:'Email Open Rate',   value:`${d.emailOR}%`,                    change:d.ch[3], icon:'📧', color:'#8B5CF6', bg:'#F5F3FF', period:'vs last month' },
+    { id:'roas',        title:'Paid Ads ROAS',     value:`${d.roas}×`,                       change:d.ch[4], icon:'📢', color:'#F97316', bg:'#FFF7ED', period:'vs last month' },
+    { id:'seo',         title:'Organic Traffic',   value:Number(d.seo).toLocaleString(),     change:d.ch[5], icon:'🔍', color:'#14B8A6', bg:'#F0FDFA', period:'vs last month' },
+  ];
+}
+
+function toCharts(d) {
+  const t=d.traffic, s=d.seo, v=d.conv;
+  const tf=[0.71,0.63,0.78,0.86,0.93,1.0];
+  const sf=[0.74,0.68,0.85,0.87,0.94,1.0];
+  const cf=[0.50,0.79,0.60,0.75,0.88,1.0];
+  return {
+    traffic:{ labels:['Nov','Dec','Jan','Feb','Mar','Apr'],datasets:[
+      { label:'Total Sessions',data:tf.map(f=>Math.round(f*t)),borderColor:IR.blue,backgroundColor:'rgba(7,120,212,0.08)',tension:0.4,fill:true,pointRadius:4,pointBackgroundColor:IR.blue },
+      { label:'Organic',data:sf.map(f=>Math.round(f*s)),borderColor:'#6366F1',backgroundColor:'transparent',tension:0.4,borderDash:[5,5],pointRadius:3,pointBackgroundColor:'#6366F1' },
+    ]},
+    channel:{ labels:['Organic','Paid Ads','Email','Social','Direct','Referral'],datasets:[{data:[42,22,15,11,7,3],backgroundColor:['#0778D4','#6366F1','#8B5CF6','#F59E0B','#6B7280','#EC4899'],borderWidth:0,hoverOffset:6}] },
+    conv:{ labels:['Nov','Dec','Jan','Feb','Mar','Apr'],datasets:[{label:'Donations',data:cf.map(f=>Math.round(f*v)),backgroundColor:'rgba(7,120,212,0.82)',borderRadius:6,borderSkipped:false}] },
+  };
+}
+
+/* ═══════════════════════════════════════════════════════════
+   STRATEGY DATA
+═══════════════════════════════════════════════════════════ */
+const STRATEGY_GOALS = {
+  'Digital Growth':      [{title:'Increase website traffic by 40% YoY',owner:'SEO Team'},{title:'Achieve monthly donation targets via digital',owner:'Conversion Team'},{title:'Launch seasonal digital fundraising campaigns',owner:'Digital Lead'}],
+  'Supporter Retention': [{title:'Improve email retention rate to 75%',owner:'Email Team'},{title:'Launch donor loyalty programme',owner:'CRM Lead'},{title:'Reduce email unsubscribe rate below 0.5%',owner:'Email Team'}],
+  'Brand & Awareness':   [{title:'Grow social media following by 25%',owner:'Social Team'},{title:'Launch brand refresh across digital channels',owner:'Digital Lead'},{title:'Produce 1 content piece per week (52/year)',owner:'Content Team'}],
+  'Innovation & Systems':[{title:'Implement CRM upgrade and data migration',owner:'Tech Lead'},{title:'Launch improved website with better UX',owner:'Dev Team'},{title:'Automate monthly reporting dashboard',owner:'Digital Lead'}],
+};
+const PILLAR_META=[{name:'Digital Growth',emoji:'📈',color:'#0778D4'},{name:'Supporter Retention',emoji:'❤️',color:'#EF4444'},{name:'Brand & Awareness',emoji:'🌟',color:'#F59E0B'},{name:'Innovation & Systems',emoji:'⚡',color:'#8B5CF6'}];
+function getBUStrategy(buId) {
+  const bu=BUS.find(b=>b.id===buId);
+  const c=BU_MOCK[buId];
+  const offsets=[[-7,5,-3],[3,-8,4],[-4,6,-2],[2,-5,7]];
+  const pillars=PILLAR_META.map((meta,pi)=>{
+    const base=c.pillars[pi];
+    const goals=STRATEGY_GOALS[meta.name].map((g,gi)=>{const gp=Math.min(100,Math.max(5,base+offsets[pi][gi]));return{id:pi*10+gi,title:g.title,owner:g.owner,progress:gp,status:gp>=65?'on-track':gp>=45?'at-risk':'delayed',q:`Q${(gi%4)+1}`};});
+    return{...meta,id:pi+1,progress:base,goals};
+  });
+  return{year:2026,bu:bu.full,vision:`${bu.full} digital strategy — driving sustainable donor growth and maximising humanitarian impact${bu.id==='irw'?' across every market we serve':' in '+bu.full.replace('IR ','')}.`,pillars,quarters:[{q:'Q1',months:'Jan–Mar',status:'complete',milestones:['Annual plan approved','Q1 campaigns launched','Reporting setup']},{q:'Q2',months:'Apr–Jun',status:'current',milestones:['Traffic audit','Email strategy refresh','Ramadan review']},{q:'Q3',months:'Jul–Sep',status:'upcoming',milestones:['CRM migration','Loyalty programme launch','Brand refresh']},{q:'Q4',months:'Oct–Dec',status:'upcoming',milestones:['Year-end fundraising','Annual report','2027 planning']}]};
+}
+
+/* ═══════════════════════════════════════════════════════════
+   USERS / NAV
+═══════════════════════════════════════════════════════════ */
+const USERS=[
+  {id:1,name:'Rash Jamal', email:'rash@islamicrelief.com', password:'admin123',     role:'admin',      initials:'RJ'},
+  {id:2,name:'Sarah Ahmed',email:'sarah@islamicrelief.com',password:'manager123',   role:'manager',    initials:'SA'},
+  {id:3,name:'Omar Hassan',email:'omar@islamicrelief.com', password:'specialist123',role:'specialist', initials:'OH'},
+];
+const NAV=[
+  {group:'Overview', items:[{id:'dashboard',label:'Dashboard',icon:'grid',live:true}]},
+  {group:'Planning', items:[{id:'strategy',label:'Strategy & Annual Plan',icon:'target',live:true},{id:'projects',label:'Digital Projects',icon:'folder',live:false},{id:'tasks',label:'Tasks & Weekly Plan',icon:'check-sq',live:false},{id:'meetings',label:'Meetings',icon:'users',live:false},{id:'issues',label:'Issues & Bugs',icon:'alert',live:false}]},
+  {group:'Marketing',items:[{id:'ads',label:'Paid Ads',icon:'megaphone',live:false},{id:'seo',label:'SEO',icon:'search',live:false},{id:'email',label:'Email Marketing',icon:'mail',live:false},{id:'conversions',label:'Conversions',icon:'trending',live:false},{id:'content',label:'Content Calendar',icon:'calendar',live:false}]},
+  {group:'Operations',items:[{id:'team',label:'Team & HR',icon:'person',live:false},{id:'budget',label:'Budget & Finance',icon:'pound',live:false},{id:'offices',label:'IR Offices Support',icon:'globe',live:false}]},
+  {group:'Insights',items:[{id:'reports',label:'Reports',icon:'file',live:false},{id:'settings',label:'Settings',icon:'cog',live:true}]},
+];
+
+/* ═══════════════════════════════════════════════════════════
+   ICONS
+═══════════════════════════════════════════════════════════ */
+function Ico({n,s=16,c=''}){const p={grid:'M3 3h7v7H3V3zm11 0h7v7h-7V3zM3 14h7v7H3v-7zm11 0h7v7h-7v-7z',target:'M22 12h-4l-3 9L9 3l-3 9H2',folder:'M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z','check-sq':'M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11',users:'M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75M9 7a4 4 0 100 8 4 4 0 000-8z',alert:'M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0zM12 9v4M12 17h.01',megaphone:'M3 11l19-9-9 19-2-8-8-2z',search:'M21 21l-4.35-4.35M17 11A6 6 0 105 11a6 6 0 0012 0z',mail:'M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2zm18 2l-10 7L2 6',trending:'M23 6l-9.5 9.5-5-5L1 18M17 6h6v6',calendar:'M3 4h18v18H3V4zM16 2v4M8 2v4M3 10h18',person:'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 3a4 4 0 100 8 4 4 0 000-8z',pound:'M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6',globe:'M12 2a10 10 0 100 20 10 10 0 000-20zM2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z',file:'M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8',cog:'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z',lock:'M19 11H5a2 2 0 00-2 2v7a2 2 0 002 2h14a2 2 0 002-2v-7a2 2 0 00-2-2zM7 11V7a5 5 0 0110 0v4',bell:'M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0',logout:'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9',chevL:'M15 18l-6-6 6-6',chevR:'M9 18l6-6-6-6',plus:'M12 5v14M5 12h14',x:'M18 6L6 18M6 6l12 12',check:'M20 6L9 17l-5-5',edit:'M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z',db:'M12 2C6.48 2 2 4.24 2 7s4.48 5 10 5 10-2.24 10-5-4.48-5-10-5zM2 17c0 2.76 4.48 5 10 5s10-2.24 10-5M2 12c0 2.76 4.48 5 10 5s10-2.24 10-5M2 7v10M22 7v10',};
+  return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={c}><path d={p[n]||''}/></svg>;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   KPI ENTRY MODAL
+═══════════════════════════════════════════════════════════ */
+function KPIModal({ buId, onClose, onSaved }) {
+  const bu = BUS.find(b=>b.id===buId);
+  const now = new Date();
+  const [year,setYear]   = useState(now.getFullYear());
+  const [month,setMonth] = useState(now.getMonth()+1);
+  const [saving,setSaving] = useState(false);
+  const [msg,setMsg] = useState('');
+  const [form,setForm] = useState({
+    traffic:'', conversions:'', revenue:'', email_open_rate:'', roas:'', organic_traffic:'',
+    ch_traffic:'', ch_conversions:'', ch_revenue:'', ch_email:'', ch_roas:'', ch_seo:'',
+    notes:'',
+  });
+  const [alerts,setAlerts] = useState([{type:'info',tag:'',text:''}]);
+
+  // Load existing data for this period
+  useEffect(()=>{
+    (async()=>{
+      const row = await fetchKPIFromDB(buId, year, month);
+      if (row) {
+        setForm({
+          traffic:row.traffic||'', conversions:row.conversions||'', revenue:row.revenue||'',
+          email_open_rate:row.email_open_rate||'', roas:row.roas||'', organic_traffic:row.organic_traffic||'',
+          ch_traffic:row.ch_traffic||'', ch_conversions:row.ch_conversions||'', ch_revenue:row.ch_revenue||'',
+          ch_email:row.ch_email||'', ch_roas:row.ch_roas||'', ch_seo:row.ch_seo||'',
+          notes:row.notes||'',
+        });
+        if (row.alerts?.length) setAlerts(row.alerts);
+      } else {
+        // Pre-fill from mock so it's easier to edit
+        const m = BU_MOCK[buId];
+        setForm(f=>({...f,traffic:m.traffic,conversions:m.conv,revenue:m.revenue,email_open_rate:m.emailOR,roas:m.roas,organic_traffic:m.seo,ch_traffic:m.ch[0],ch_conversions:m.ch[1],ch_revenue:m.ch[2],ch_email:m.ch[3],ch_roas:m.ch[4],ch_seo:m.ch[5]}));
+        setAlerts(m.alerts.map(a=>({...a})));
+      }
+    })();
+  },[buId,year,month]);
+
+  const setF = (k,v) => setForm(f=>({...f,[k]:v}));
+  const setAlert = (i,k,v) => setAlerts(a=>{const n=[...a];n[i]={...n[i],[k]:v};return n;});
+  const addAlert = () => setAlerts(a=>[...a,{type:'info',tag:'',text:''}]);
+  const removeAlert = i => setAlerts(a=>a.filter((_,j)=>j!==i));
+
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  const save = async () => {
+    setSaving(true); setMsg('');
+    try {
+      if (!SUPABASE_READY) throw new Error('Supabase not configured yet. Your developer needs to set the URL and key.');
+      await upsertKPI({
+        bu_id:buId, period_year:year, period_month:month,
+        traffic:Number(form.traffic)||null, conversions:Number(form.conversions)||null,
+        revenue:String(form.revenue), email_open_rate:Number(form.email_open_rate)||null,
+        roas:Number(form.roas)||null, organic_traffic:Number(form.organic_traffic)||null,
+        ch_traffic:Number(form.ch_traffic)||null, ch_conversions:Number(form.ch_conversions)||null,
+        ch_revenue:Number(form.ch_revenue)||null, ch_email:Number(form.ch_email)||null,
+        ch_roas:Number(form.ch_roas)||null, ch_seo:Number(form.ch_seo)||null,
+        alerts: alerts.filter(a=>a.text), notes:form.notes,
+        updated_at: new Date().toISOString(),
+      });
+      setMsg('✅ Saved successfully!');
+      setTimeout(()=>{ onSaved(); onClose(); },800);
+    } catch(e) {
+      setMsg(`❌ ${e.message}`);
+    } finally { setSaving(false); }
+  };
+
+  const inputCls = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 transition-all";
+  const labelCls = "block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wide";
+
+  return (
+    <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 flex flex-col overflow-hidden" style={{maxHeight:'90vh'}}>
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 flex-shrink-0"
+          style={{background:`linear-gradient(135deg,${IR.navy} 0%,${IR.blue} 100%)`}}>
+          <div>
+            <h2 className="text-white font-bold text-base">📥 Update KPI Data</h2>
+            <p className="text-blue-200 text-xs mt-0.5">{bu.flag} {bu.full}</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <select value={month} onChange={e=>setMonth(Number(e.target.value))}
+              className="text-sm rounded-lg px-2.5 py-1.5 border-0 bg-white/20 text-white focus:bg-white focus:text-gray-800 transition-all">
+              {months.map((m,i)=><option key={i} value={i+1} style={{color:'#1f2937'}}>{m}</option>)}
+            </select>
+            <select value={year} onChange={e=>setYear(Number(e.target.value))}
+              className="text-sm rounded-lg px-2.5 py-1.5 border-0 bg-white/20 text-white focus:bg-white focus:text-gray-800 transition-all">
+              {[2024,2025,2026,2027].map(y=><option key={y} value={y} style={{color:'#1f2937'}}>{y}</option>)}
+            </select>
+            <button onClick={onClose} className="text-white/70 hover:text-white transition-colors p-1">
+              <Ico n="x" s={18}/>
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="overflow-y-auto flex-1 p-6 space-y-6">
+
+          {/* Supabase status warning */}
+          {!SUPABASE_READY && (
+            <div className="flex items-start gap-3 p-4 rounded-xl text-sm" style={{backgroundColor:'#FFF7ED',border:'1px solid #FED7AA'}}>
+              <span className="text-xl flex-shrink-0">⚠️</span>
+              <div>
+                <p className="font-semibold text-orange-800">Supabase not configured yet</p>
+                <p className="text-orange-700 text-xs mt-0.5">Your developer needs to replace the placeholder URL and key at the top of this file. Data entered here won't be saved until then.</p>
+              </div>
+            </div>
+          )}
+
+          {/* KPIs section */}
+          <div>
+            <p className="text-sm font-bold text-gray-700 mb-3">📊 KPI Values</p>
+            <div className="grid grid-cols-2 gap-4">
+              {[
+                {k:'traffic',       label:'Website Traffic',  placeholder:'e.g. 45231'},
+                {k:'conversions',   label:'Conversions',      placeholder:'e.g. 1847'},
+                {k:'email_open_rate',label:'Email Open Rate %',placeholder:'e.g. 28.4'},
+                {k:'roas',          label:'Paid Ads ROAS',    placeholder:'e.g. 4.2'},
+                {k:'organic_traffic',label:'Organic Traffic', placeholder:'e.g. 18900'},
+              ].map(f=>(
+                <div key={f.k}>
+                  <label className={labelCls}>{f.label}</label>
+                  <input type="number" placeholder={f.placeholder} value={form[f.k]} onChange={e=>setF(f.k,e.target.value)} className={inputCls}/>
+                </div>
+              ))}
+              <div>
+                <label className={labelCls}>Revenue (free text)</label>
+                <input type="text" placeholder={`e.g. ${bu.currency}234.5k`} value={form.revenue} onChange={e=>setF('revenue',e.target.value)} className={inputCls}/>
+              </div>
+            </div>
+          </div>
+
+          {/* Changes vs last month */}
+          <div>
+            <p className="text-sm font-bold text-gray-700 mb-3">📈 Changes vs Last Month (%)</p>
+            <div className="grid grid-cols-3 gap-4">
+              {[
+                {k:'ch_traffic',    label:'Traffic %'},
+                {k:'ch_conversions',label:'Conversions %'},
+                {k:'ch_revenue',    label:'Revenue %'},
+                {k:'ch_email',      label:'Email OR %'},
+                {k:'ch_roas',       label:'ROAS change'},
+                {k:'ch_seo',        label:'Organic %'},
+              ].map(f=>(
+                <div key={f.k}>
+                  <label className={labelCls}>{f.label}</label>
+                  <input type="number" step="0.1" placeholder="e.g. 12.4" value={form[f.k]} onChange={e=>setF(f.k,e.target.value)} className={inputCls}/>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Priority Alerts */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-sm font-bold text-gray-700">⚡ Priority Alerts</p>
+              <button onClick={addAlert}
+                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
+                style={{backgroundColor:IR.light,color:IR.blue}}
+                onMouseEnter={e=>{e.currentTarget.style.backgroundColor=IR.blue;e.currentTarget.style.color='#fff';}}
+                onMouseLeave={e=>{e.currentTarget.style.backgroundColor=IR.light;e.currentTarget.style.color=IR.blue;}}>
+                <Ico n="plus" s={12}/> Add Alert
+              </button>
+            </div>
+            <div className="space-y-2">
+              {alerts.map((a,i)=>(
+                <div key={i} className="flex items-center gap-2">
+                  <select value={a.type} onChange={e=>setAlert(i,'type',e.target.value)}
+                    className="border border-gray-200 rounded-lg px-2 py-2 text-xs w-24 flex-shrink-0">
+                    <option value="success">✅ Good</option>
+                    <option value="warning">⚠️ Warn</option>
+                    <option value="info">ℹ️ Info</option>
+                  </select>
+                  <input type="text" value={a.tag} onChange={e=>setAlert(i,'tag',e.target.value)}
+                    placeholder="Tag" className="border border-gray-200 rounded-lg px-2 py-2 text-xs w-20 flex-shrink-0"/>
+                  <input type="text" value={a.text} onChange={e=>setAlert(i,'text',e.target.value)}
+                    placeholder="Alert message…" className="border border-gray-200 rounded-lg px-2 py-2 text-xs flex-1"/>
+                  <button onClick={()=>removeAlert(i)} className="text-gray-300 hover:text-red-400 transition-colors flex-shrink-0">
+                    <Ico n="x" s={14}/>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Notes */}
+          <div>
+            <label className={labelCls}>Notes / Context (optional)</label>
+            <textarea rows={2} value={form.notes} onChange={e=>setF('notes',e.target.value)}
+              placeholder="Any additional context for this month's numbers…"
+              className={inputCls + " resize-none"}/>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 flex-shrink-0 bg-gray-50">
+          {msg ? (
+            <p className={`text-sm font-medium ${msg.includes('✅')?'text-green-600':'text-red-600'}`}>{msg}</p>
+          ) : (
+            <p className="text-xs text-gray-400">
+              {SUPABASE_READY ? <span className="text-green-600 font-semibold">● Supabase connected</span> : <span className="text-orange-500 font-semibold">● Supabase not configured</span>}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button onClick={onClose} className="px-4 py-2 text-sm rounded-lg text-gray-600 hover:bg-gray-100 transition-colors">Cancel</button>
+            <button onClick={save} disabled={saving}
+              className="flex items-center gap-2 px-5 py-2 text-sm font-semibold rounded-lg text-white transition-all disabled:opacity-60"
+              style={{backgroundColor:IR.blue}}
+              onMouseEnter={e=>!saving&&(e.currentTarget.style.backgroundColor=IR.navy)}
+              onMouseLeave={e=>!saving&&(e.currentTarget.style.backgroundColor=IR.blue)}>
+              {saving ? <><span className="spinner inline-block w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full"/>Saving…</> : <><Ico n="check" s={14}/>Save KPIs</>}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   BU TABS
+═══════════════════════════════════════════════════════════ */
+function BUTabs({ selectedBU, setSelectedBU }) {
+  return (
+    <div className="bg-white border-b border-gray-100 flex-shrink-0 relative" style={{height:46}}>
+      <div className="absolute right-0 top-0 h-full w-8 pointer-events-none z-10"
+        style={{background:'linear-gradient(to left,#fff 30%,transparent)'}}/>
+      <div className="bu-tabs flex items-center gap-1 px-4 h-full overflow-x-auto" style={{scrollbarWidth:'none'}}>
+        {BUS.map(bu=>{
+          const active=selectedBU===bu.id;
+          return(
+            <button key={bu.id} onClick={()=>setSelectedBU(bu.id)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all duration-150 flex-shrink-0"
+              style={{backgroundColor:active?IR.blue:'transparent',color:active?'#fff':'#6B7280',boxShadow:active?`0 1px 6px rgba(7,120,212,0.35)`:'none'}}
+              onMouseEnter={e=>{if(!active){e.currentTarget.style.backgroundColor='#F0F7FF';e.currentTarget.style.color=IR.blue;}}}
+              onMouseLeave={e=>{if(!active){e.currentTarget.style.backgroundColor='transparent';e.currentTarget.style.color='#6B7280';}}}>
+              <span>{bu.flag}</span><span>{bu.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   LOGIN
+═══════════════════════════════════════════════════════════ */
+function LoginPage({ onLogin }) {
+  const [email,setEmail]=useState('');const[pw,setPw]=useState('');
+  const [err,setErr]=useState('');const[loading,setL]=useState(false);
+  const submit=e=>{e.preventDefault();setL(true);setErr('');setTimeout(()=>{const u=USERS.find(x=>x.email===email&&x.password===pw);u?onLogin(u):setErr('Incorrect email or password.');setL(false);},700);};
+  return(
+    <div className="min-h-screen flex items-center justify-center px-4" style={{background:'linear-gradient(145deg,#001A4D 0%,#0778D4 100%)'}}>
+      <div className="w-full max-w-sm">
+        <div className="text-center mb-8">
+          <div className="inline-flex w-16 h-16 rounded-2xl items-center justify-center shadow-xl mb-4" style={{backgroundColor:'#0778D4',border:'2px solid rgba(255,255,255,0.2)'}}><IRLogo size={38}/></div>
+          <h1 className="text-white text-2xl font-bold">Islamic Relief</h1>
+          <p className="text-blue-200 text-sm mt-0.5 font-semibold tracking-widest uppercase">GFD-Digital Hub</p>
+        </div>
+        <div className="bg-white rounded-2xl shadow-2xl p-7">
+          <h2 className="text-gray-800 font-semibold text-lg mb-5">Sign in</h2>
+          <form onSubmit={submit} className="space-y-4">
+            <div><label className="block text-sm font-medium text-gray-600 mb-1">Email</label>
+              <input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@islamicrelief.com" className="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-gray-800 transition-all"/></div>
+            <div><label className="block text-sm font-medium text-gray-600 mb-1">Password</label>
+              <input type="password" required value={pw} onChange={e=>setPw(e.target.value)} placeholder="••••••••" className="w-full border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-gray-800 transition-all"/></div>
+            {err&&<p className="text-red-500 text-sm bg-red-50 px-3 py-2 rounded-lg">{err}</p>}
+            <button type="submit" disabled={loading} className="w-full py-2.5 rounded-lg text-white font-semibold text-sm transition-all disabled:opacity-60" style={{backgroundColor:IR.blue}} onMouseEnter={e=>e.currentTarget.style.backgroundColor=IR.navy} onMouseLeave={e=>e.currentTarget.style.backgroundColor=IR.blue}>{loading?'Signing in…':'Sign In →'}</button>
+          </form>
+          <div className="mt-5 p-3 bg-gray-50 rounded-xl text-xs text-gray-400">
+            <p className="font-semibold text-gray-500 mb-1">Demo accounts</p>
+            <p>rash@islamicrelief.com · admin123</p>
+            <p>sarah@islamicrelief.com · manager123</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SIDEBAR
+═══════════════════════════════════════════════════════════ */
+function Sidebar({page,setPage,collapsed,setCollapsed}){
+  return(
+    <div className="h-screen flex flex-col flex-shrink-0 transition-all duration-300 overflow-y-auto overflow-x-hidden" style={{width:collapsed?60:236,backgroundColor:IR.navy}}>
+      <div className="flex items-center gap-3 px-3.5 py-4 border-b" style={{borderColor:'rgba(255,255,255,0.1)'}}>
+        <div className="w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center shadow" style={{backgroundColor:IR.blue}}><IRLogo size={22}/></div>
+        {!collapsed&&<div className="overflow-hidden leading-tight"><p className="text-white text-sm font-bold">Islamic Relief</p><p className="text-xs font-semibold tracking-widest uppercase" style={{color:'#93C5FD'}}>GFD-Digital</p></div>}
+      </div>
+      <nav className="flex-1 py-3 px-2 space-y-3">
+        {NAV.map(g=>(
+          <div key={g.group}>
+            {!collapsed&&<p className="text-xs font-semibold uppercase tracking-widest px-2 mb-1" style={{color:'rgba(147,197,253,0.45)'}}>{g.group}</p>}
+            {g.items.map(item=>{const active=page===item.id;return(
+              <button key={item.id} title={collapsed?item.label:undefined} onClick={()=>item.live&&setPage(item.id)}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-all duration-150 text-left"
+                style={{backgroundColor:active?IR.blue:'transparent',color:active?'#fff':item.live?'rgba(219,234,254,0.85)':'rgba(147,197,253,0.28)',cursor:item.live?'pointer':'default'}}
+                onMouseEnter={e=>{if(!active&&item.live)e.currentTarget.style.backgroundColor='rgba(255,255,255,0.08)';}}
+                onMouseLeave={e=>{if(!active)e.currentTarget.style.backgroundColor='transparent';}}>
+                <span className="flex-shrink-0"><Ico n={item.icon} s={15}/></span>
+                {!collapsed&&<><span className="text-sm flex-1 truncate">{item.label}</span>{!item.live&&<Ico n="lock" s={11}/>}</>}
+              </button>
+            );})}
+          </div>
+        ))}
+      </nav>
+      <div className="p-2 border-t" style={{borderColor:'rgba(255,255,255,0.08)'}}>
+        <button onClick={()=>setCollapsed(!collapsed)} className="w-full flex items-center justify-center py-2 rounded-lg transition-colors" style={{color:'rgba(147,197,253,0.45)'}} onMouseEnter={e=>e.currentTarget.style.color='#93C5FD'} onMouseLeave={e=>e.currentTarget.style.color='rgba(147,197,253,0.45)'}><Ico n={collapsed?'chevR':'chevL'} s={14}/></button>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   TOPBAR
+═══════════════════════════════════════════════════════════ */
+function Topbar({user,onLogout,page}){
+  const labels={dashboard:'Dashboard',strategy:'Strategy & Annual Plan',projects:'Digital Projects',tasks:'Tasks & Weekly Planning',meetings:'Meetings',issues:'Issues & Bug Tracking',team:'Team & HR',budget:'Budget & Finance',offices:'IR Offices Support',ads:'Paid Ads',seo:'SEO',email:'Email Marketing',conversions:'Conversion Tracking',content:'Content Calendar',reports:'Reports',settings:'Settings'};
+  const today=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  return(
+    <header className="flex items-center justify-between px-5 bg-white border-b border-gray-100 flex-shrink-0" style={{height:52}}>
+      <div><h1 className="text-sm font-semibold text-gray-800">{labels[page]||page}</h1><p className="text-xs text-gray-400">{today}</p></div>
+      <div className="flex items-center gap-2.5">
+        {/* Connection status dot */}
+        <div className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full" style={{backgroundColor:SUPABASE_READY?'#F0FDF4':'#FFF7ED',color:SUPABASE_READY?'#15803D':'#92400E'}}>
+          <span className="w-1.5 h-1.5 rounded-full" style={{backgroundColor:SUPABASE_READY?'#22C55E':'#F59E0B'}}/>
+          {SUPABASE_READY ? 'DB Connected' : 'Demo Mode'}
+        </div>
+        <button className="relative p-2 rounded-lg text-gray-400 hover:bg-gray-50 hover:text-gray-600 transition-colors"><Ico n="bell" s={16}/><span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-red-500 rounded-full"/></button>
+        <div className="flex items-center gap-2 pl-3 border-l border-gray-100">
+          <div className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0" style={{backgroundColor:IR.blue}}>{user.initials}</div>
+          <div className="hidden sm:block"><p className="text-xs font-semibold text-gray-700 leading-tight">{user.name}</p><p className="text-xs text-gray-400 capitalize">{user.role}</p></div>
+          <button onClick={onLogout} title="Sign out" className="ml-1 p-1.5 rounded-lg text-gray-300 hover:bg-red-50 hover:text-red-400 transition-colors"><Ico n="logout" s={14}/></button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CHART HELPERS
+═══════════════════════════════════════════════════════════ */
+function ChartCard({title,sub,children}){return(<div className="bg-white rounded-xl p-5 border border-gray-100"><p className="text-sm font-semibold text-gray-800">{title}</p>{sub&&<p className="text-xs text-gray-400 mt-0.5 mb-4">{sub}</p>}{!sub&&<div className="mb-4"/>}{children}</div>);}
+function useChart(type,data,opts){const ref=useRef();const inst=useRef();useEffect(()=>{if(!ref.current)return;if(inst.current)inst.current.destroy();inst.current=new Chart(ref.current,{type,data,options:opts});return()=>inst.current?.destroy();},[JSON.stringify(data)]);return ref;}
+const COPTS={line:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:14,font:{size:11}}},tooltip:{backgroundColor:'#1B2A1E'}},scales:{y:{grid:{color:'#F3F4F6'},ticks:{font:{size:11}}},x:{grid:{display:false},ticks:{font:{size:11}}}}},doughnut:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'right',labels:{boxWidth:10,padding:10,font:{size:11}}},tooltip:{backgroundColor:'#1B2A1E'}}},bar:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#1B2A1E'}},scales:{y:{grid:{color:'#F3F4F6'},ticks:{font:{size:11}}},x:{grid:{display:false},ticks:{font:{size:11}}}}}};
+function LineChart({data}){const r=useChart('line',data,COPTS.line);return<div style={{height:190}}><canvas ref={r}/></div>;}
+function DoughnutChart({data}){const r=useChart('doughnut',data,COPTS.doughnut);return<div style={{height:190}}><canvas ref={r}/></div>;}
+function BarChart({data}){const r=useChart('bar',data,COPTS.bar);return<div style={{height:190}}><canvas ref={r}/></div>;}
+
+/* ═══════════════════════════════════════════════════════════
+   KPI CARD
+═══════════════════════════════════════════════════════════ */
+function KPICard({d}){const up=d.change>=0;return(<div className="bg-white rounded-xl p-4 border border-gray-100 hover:shadow-md transition-shadow cursor-default"><div className="flex items-start justify-between mb-2.5"><div className="w-9 h-9 rounded-lg flex items-center justify-center text-lg flex-shrink-0" style={{backgroundColor:d.bg}}>{d.icon}</div><span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${up?'bg-blue-50 text-blue-700':'bg-red-50 text-red-600'}`}>{up?'↑':'↓'} {Math.abs(d.change)}%</span></div><p className="text-xl font-bold text-gray-800 leading-none">{d.value}</p><p className="text-xs text-gray-500 mt-1">{d.title}</p><p className="text-xs text-gray-300 mt-0.5">{d.period}</p></div>);}
+
+/* ═══════════════════════════════════════════════════════════
+   DASHBOARD PAGE
+═══════════════════════════════════════════════════════════ */
+function DashboardPage({ user, buId }) {
+  const bu = BUS.find(b=>b.id===buId);
+  const now = new Date();
+  const [kpiData, setKpiData]   = useState(null);
+  const [loading, setLoading]   = useState(true);
+  const [showForm, setShowForm] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    let d = null;
+    if (SUPABASE_READY) {
+      const row = await fetchKPIFromDB(buId, now.getFullYear(), now.getMonth()+1);
+      if (row) d = dbRowToKPI(row);
+    }
+    setKpiData(d || BU_MOCK[buId]);
+    setLoading(false);
+  }, [buId]);
+
+  useEffect(() => { loadData(); }, [buId]);
+
+  if (loading) return (
+    <div className="flex items-center justify-center h-full">
+      <div className="text-center text-gray-400 space-y-3">
+        <div className="spinner w-8 h-8 border-2 rounded-full mx-auto" style={{borderColor:IR.blue,borderTopColor:'transparent'}}/>
+        <p className="text-sm">Loading {bu.label} data…</p>
+      </div>
+    </div>
+  );
+
+  const kpis   = toKPICards(kpiData);
+  const charts = toCharts(kpiData);
+  const alerts = kpiData.alerts || [];
+  const h=now.getHours();
+  const greet=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+
+  return (
+    <div className="p-5 space-y-5 fade-in" key={buId}>
+      {showForm && <KPIModal buId={buId} onClose={()=>setShowForm(false)} onSaved={loadData}/>}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-gray-800">{greet}, {user.name.split(' ')[0]} {bu.flag}</h2>
+          <p className="text-sm text-gray-400">
+            {bu.full} · {SUPABASE_READY ? <span className="text-green-600 font-medium">live data</span> : <span className="text-orange-500 font-medium">demo data</span>}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {(user.role==='admin'||user.role==='manager') && (
+            <button onClick={()=>setShowForm(true)}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all"
+              style={{backgroundColor:IR.blue,color:'#fff'}}
+              onMouseEnter={e=>e.currentTarget.style.backgroundColor=IR.navy}
+              onMouseLeave={e=>e.currentTarget.style.backgroundColor=IR.blue}>
+              <Ico n="edit" s={14}/>
+              Update KPIs
+            </button>
+          )}
+          <select className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 text-gray-600 bg-white focus:outline-none">
+            <option>Last 30 days</option><option>Last 90 days</option><option>This year (2026)</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        {kpis.map(d=><KPICard key={d.id} d={d}/>)}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2"><ChartCard title="Traffic Trend" sub="Total sessions vs Organic — last 6 months"><LineChart data={charts.traffic}/></ChartCard></div>
+        <ChartCard title="Traffic by Channel" sub="Current month breakdown"><DoughnutChart data={charts.channel}/></ChartCard>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <ChartCard title="Monthly Conversions" sub="Donations completed — last 6 months"><BarChart data={charts.conv}/></ChartCard>
+        <div className="bg-white rounded-xl p-5 border border-gray-100">
+          <p className="text-sm font-semibold text-gray-800 mb-3">⚡ Priority Alerts — {bu.label}</p>
+          {alerts.length === 0 ? (
+            <p className="text-sm text-gray-400 text-center py-6">No alerts for this period.</p>
+          ) : (
+            <div className="space-y-2">
+              {alerts.map((a,i)=>(
+                <div key={i} className={`flex items-start gap-2.5 p-3 rounded-lg text-xs ${a.type==='warning'?'bg-amber-50':a.type==='success'?'bg-blue-50':'bg-indigo-50'}`}>
+                  <span className="mt-0.5 flex-shrink-0">{a.type==='warning'?'⚠️':a.type==='success'?'✅':'ℹ️'}</span>
+                  <div><span className={`font-semibold mr-1.5 ${a.type==='warning'?'text-amber-600':a.type==='success'?'text-blue-700':'text-indigo-600'}`}>[{a.tag}]</span><span className="text-gray-700">{a.text}</span></div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   STRATEGY PAGE
+═══════════════════════════════════════════════════════════ */
+function StrategyPage({ buId }) {
+  const data=useMemo(()=>getBUStrategy(buId),[buId]);
+  const bu=BUS.find(b=>b.id===buId);
+  const overall=Math.round(data.pillars.reduce((s,p)=>s+p.progress,0)/data.pillars.length);
+  const circ=2*Math.PI*15.9;
+  const SC={'on-track':{label:'On Track',bg:'bg-blue-100',tx:'text-blue-700',bar:IR.blue},'at-risk':{label:'At Risk',bg:'bg-amber-100',tx:'text-amber-700',bar:'#F59E0B'},'delayed':{label:'Delayed',bg:'bg-red-100',tx:'text-red-700',bar:'#EF4444'}};
+  return(
+    <div className="p-5 space-y-5 fade-in" key={buId}>
+      <div className="bg-white rounded-xl p-5 border border-gray-100 flex items-start gap-5">
+        <div className="flex-1">
+          <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full mb-3" style={{backgroundColor:IR.light,color:IR.navy}}>{bu.flag} {bu.full} — Digital Strategy 2026</span>
+          <p className="text-gray-700 text-sm leading-relaxed">{data.vision}</p>
+        </div>
+        <div className="flex-shrink-0 text-center">
+          <svg className="w-[72px] h-[72px]" style={{transform:'rotate(-90deg)'}} viewBox="0 0 36 36">
+            <circle cx="18" cy="18" r="15.9" fill="none" stroke="#E5E7EB" strokeWidth="3"/>
+            <circle cx="18" cy="18" r="15.9" fill="none" stroke={IR.blue} strokeWidth="3" strokeDasharray={`${(overall/100)*circ} ${circ}`} strokeLinecap="round"/>
+          </svg>
+          <p className="text-lg font-bold text-gray-800 -mt-[54px] relative z-10">{overall}%</p>
+          <p className="text-xs text-gray-400 mt-[32px]">Overall</p>
+        </div>
+      </div>
+      <div className="bg-white rounded-xl p-5 border border-gray-100">
+        <p className="text-sm font-semibold text-gray-800 mb-4">🗓 Quarterly Roadmap — 2026</p>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {data.quarters.map(q=>(
+            <div key={q.q} className={`rounded-xl p-4 border-2 ${q.status==='complete'?'border-blue-200 bg-blue-50':q.status==='current'?'border-blue-400 bg-blue-50/60':'border-gray-100 bg-gray-50'}`}>
+              <div className="flex items-center justify-between mb-1.5"><span className="font-bold text-gray-800 text-sm">{q.q}</span><span className={`text-xs px-2 py-0.5 rounded-full font-medium ${q.status==='complete'?'bg-blue-100 text-blue-700':q.status==='current'?'bg-blue-100 text-blue-700':'bg-gray-100 text-gray-500'}`}>{q.status==='complete'?'✓ Done':q.status==='current'?'● Active':'Soon'}</span></div>
+              <p className="text-xs text-gray-400 mb-3">{q.months}</p>
+              <ul className="space-y-1.5">{q.milestones.map((m,i)=><li key={i} className="flex items-start gap-1.5 text-xs text-gray-600"><span className="mt-0.5 flex-shrink-0">{q.status==='complete'?'✓':'○'}</span><span>{m}</span></li>)}</ul>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div>
+        <p className="text-sm font-semibold text-gray-800 mb-3">🏛 Strategic Pillars & Goals</p>
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          {data.pillars.map(pillar=>(
+            <div key={pillar.id} className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-gray-50">
+                <div className="flex items-center justify-between mb-2"><div className="flex items-center gap-2"><span className="text-lg">{pillar.emoji}</span><span className="font-semibold text-gray-800 text-sm">{pillar.name}</span></div><span className="text-sm font-bold" style={{color:pillar.color}}>{pillar.progress}%</span></div>
+                <div className="h-2 bg-gray-100 rounded-full overflow-hidden"><div className="h-2 rounded-full progress-bar" style={{width:`${pillar.progress}%`,backgroundColor:pillar.color}}/></div>
+              </div>
+              <div className="divide-y divide-gray-50">
+                {pillar.goals.map(g=>{const sc=SC[g.status];return(
+                  <div key={g.id} className="px-5 py-3">
+                    <div className="flex items-start justify-between gap-3 mb-2"><p className="text-xs text-gray-700 flex-1 leading-relaxed">{g.title}</p><span className={`flex-shrink-0 text-xs px-2 py-0.5 rounded-full font-medium ${sc.bg} ${sc.tx}`}>{sc.label}</span></div>
+                    <div className="flex items-center gap-2"><div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden"><div className="h-1.5 rounded-full progress-bar" style={{width:`${g.progress}%`,backgroundColor:sc.bar}}/></div><span className="text-xs text-gray-500 tabular-nums flex-shrink-0">{g.progress}%</span><span className="text-xs text-gray-400 flex-shrink-0">· {g.owner}</span><span className="text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded flex-shrink-0">{g.q}</span></div>
+                  </div>
+                );})}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SETTINGS PAGE
+═══════════════════════════════════════════════════════════ */
+function SettingsPage() {
+  return (
+    <div className="p-5 space-y-5 fade-in max-w-2xl">
+      <div className="bg-white rounded-xl p-6 border border-gray-100">
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{backgroundColor:IR.light}}><Ico n="db" s={20} c="" style={{color:IR.blue}}/></div>
+          <div>
+            <h2 className="font-bold text-gray-800">Backend Connection</h2>
+            <p className="text-xs text-gray-400">Supabase database status</p>
+          </div>
+        </div>
+
+        <div className={`flex items-start gap-4 p-4 rounded-xl mb-5 ${SUPABASE_READY?'bg-green-50 border border-green-100':'bg-orange-50 border border-orange-100'}`}>
+          <span className="text-2xl">{SUPABASE_READY?'✅':'⚠️'}</span>
+          <div>
+            <p className={`font-semibold text-sm ${SUPABASE_READY?'text-green-800':'text-orange-800'}`}>
+              {SUPABASE_READY?'Supabase connected — live data mode':'Demo mode — Supabase not configured'}
+            </p>
+            <p className={`text-xs mt-1 ${SUPABASE_READY?'text-green-600':'text-orange-600'}`}>
+              {SUPABASE_READY?'KPI data is being read from and written to your database.':'All data shown is placeholder. Your developer needs to set up Supabase to enable real data.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-3 text-sm text-gray-600">
+          <p className="font-semibold text-gray-700">Developer setup checklist:</p>
+          {[
+            'Create a free project at supabase.com',
+            'Run the provided database-schema.sql in the Supabase SQL Editor',
+            'Copy your Project URL and anon/public API key',
+            'Replace SUPABASE_URL and SUPABASE_KEY at the top of ir-digital-hub.html',
+            'Deploy the HTML file to Netlify (drag & drop) or your preferred host',
+            'Point your custom domain DNS to Netlify (CNAME or A record)',
+          ].map((step,i)=>(
+            <div key={i} className="flex items-start gap-3">
+              <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 text-white mt-0.5" style={{backgroundColor:IR.blue}}>{i+1}</span>
+              <span>{step}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl p-6 border border-gray-100">
+        <h3 className="font-bold text-gray-800 mb-4">User Accounts</h3>
+        <div className="space-y-2">
+          {USERS.map(u=>(
+            <div key={u.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50">
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold" style={{backgroundColor:IR.blue}}>{u.initials}</div>
+                <div><p className="text-sm font-medium text-gray-700">{u.name}</p><p className="text-xs text-gray-400">{u.email}</p></div>
+              </div>
+              <span className="text-xs px-2 py-0.5 rounded-full font-medium capitalize" style={{backgroundColor:IR.light,color:IR.navy}}>{u.role}</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-gray-400 mt-3">User management will be handled via Supabase Auth once the backend is configured.</p>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════
+   COMING SOON
+═══════════════════════════════════════════════════════════ */
+const COMING={projects:{emoji:'📁',phase:'Phase 2',desc:'Digital projects with status, owners, timelines, and dependencies.'},tasks:{emoji:'✅',phase:'Phase 2',desc:'Weekly sprint planning, task assignments, priorities, and kanban board.'},meetings:{emoji:'👥',phase:'Phase 2',desc:'Agenda management, meeting notes, and action items with owners.'},issues:{emoji:'🐛',phase:'Phase 2',desc:'Log, prioritise, and track critical bugs and urgent issues.'},ads:{emoji:'📢',phase:'Phase 4',desc:'Campaign management, budget, ROAS tracking, and optimisation notes.'},seo:{emoji:'🔍',phase:'Phase 4',desc:'Keyword rankings, organic traffic audits, and backlink tracking.'},email:{emoji:'📧',phase:'Phase 4',desc:'Campaign calendar, open rates, CTR, conversions, and A/B tests.'},conversions:{emoji:'📈',phase:'Phase 4',desc:'Funnel analysis, goal completion rates, and A/B test logs.'},content:{emoji:'📅',phase:'Phase 4',desc:'Editorial calendar, social media planning, and content pipeline.'},team:{emoji:'👤',phase:'Phase 3',desc:'Staff responsibilities, holidays, working days, and capacity planning.'},budget:{emoji:'💰',phase:'Phase 3',desc:'Income, expenditure, vendor management, and invoice tracking.'},offices:{emoji:'🌍',phase:'Phase 5',desc:'Support requests from other IR offices, SLA monitoring.'},reports:{emoji:'📋',phase:'Phase 5',desc:'Automated reporting, downloadable templates, and historical archives.'}};
+function ComingSoon({page}){const info=COMING[page]||{emoji:'🔒',phase:'Upcoming',desc:'On the roadmap.'};const label=NAV.flatMap(g=>g.items).find(i=>i.id===page)?.label||page;return(<div className="flex-1 flex items-center justify-center p-12 fade-in"><div className="text-center max-w-sm"><div className="text-5xl mb-4">{info.emoji}</div><h2 className="text-lg font-bold text-gray-800 mb-2">{label}</h2><p className="text-sm text-gray-500 mb-5 leading-relaxed">{info.desc}</p><span className="inline-flex items-center gap-2 text-sm font-medium px-4 py-1.5 rounded-full" style={{backgroundColor:IR.light,color:IR.navy}}>🚧 {info.phase} — Coming soon</span><p className="text-xs text-gray-300 mt-4">Tell me what to build next</p></div></div>);}
+
+/* ═══════════════════════════════════════════════════════════
+   APP ROOT
+═══════════════════════════════════════════════════════════ */
+function App() {
+  const [user,setUser]=useState(()=>{try{return JSON.parse(localStorage.getItem('ir_gfd_user'));}catch{return null;}});
+  const [page,setPage]=useState('dashboard');
+  const [collapsed,setC]=useState(false);
+  const [buId,setBU]=useState('irw');
+  const login=u=>{setUser(u);localStorage.setItem('ir_gfd_user',JSON.stringify(u));};
+  const logout=()=>{setUser(null);localStorage.removeItem('ir_gfd_user');};
+  if(!user)return<LoginPage onLogin={login}/>;
+  const render=()=>{
+    if(page==='dashboard')return<DashboardPage user={user} buId={buId}/>;
+    if(page==='strategy') return<StrategyPage buId={buId}/>;
+    if(page==='settings') return<SettingsPage/>;
+    return<ComingSoon page={page}/>;
+  };
+  return(
+    <div className="flex h-screen overflow-hidden" style={{backgroundColor:'#F5F8FD'}}>
+      <Sidebar page={page} setPage={setPage} collapsed={collapsed} setCollapsed={setC}/>
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <Topbar user={user} onLogout={logout} page={page}/>
+        <BUTabs selectedBU={buId} setSelectedBU={setBU}/>
+        <main className="flex-1 overflow-y-auto">{render()}</main>
+      </div>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
